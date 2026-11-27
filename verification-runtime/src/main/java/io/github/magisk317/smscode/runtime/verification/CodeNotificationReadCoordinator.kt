@@ -87,13 +87,19 @@ class CodeNotificationReadCoordinator(
     }
 
     private fun emit(decision: Decision, packageName: String, codeLength: Int? = null): Decision {
+        val telemetry = decision.telemetryOutcome()
         val attrs = mutableMapOf(
-            "result" to decision.name,
+            "result" to telemetry.result,
             "package" to packageName,
             "process" to "app",
+            "reason" to telemetry.reason,
         )
         if (codeLength != null) attrs["code_length"] = codeLength.toString()
-        MagiskOtel.event(name = "sms.notify_read", attributes = attrs, statusOk = true)
+        MagiskOtel.event(
+            name = "sms.notify_read",
+            attributes = attrs,
+            statusOk = telemetry.statusOk,
+        )
         XLog.d(message = "Notification mark-as-read decision: result=%s package=%s", decision.name, packageName)
         return decision
     }
@@ -104,3 +110,23 @@ class CodeNotificationReadCoordinator(
         return listOf(normalizedTitle, normalizedText).filter { it.isNotEmpty() }.joinToString(" ")
     }
 }
+
+internal data class NotificationReadTelemetry(
+    val result: String,
+    val reason: String,
+    val statusOk: Boolean,
+)
+
+internal fun CodeNotificationReadCoordinator.Decision.telemetryOutcome(): NotificationReadTelemetry =
+    when (this) {
+        CodeNotificationReadCoordinator.Decision.SELF_POSTED ->
+            NotificationReadTelemetry(result = "skip", reason = "self_posted", statusOk = true)
+        CodeNotificationReadCoordinator.Decision.MARK_AS_READ_SENT ->
+            NotificationReadTelemetry(result = "ok", reason = "mark_as_read_sent", statusOk = true)
+        CodeNotificationReadCoordinator.Decision.REJECTED_PACKAGE ->
+            NotificationReadTelemetry(result = "skip", reason = "rejected_package", statusOk = true)
+        CodeNotificationReadCoordinator.Decision.CODE_NOT_DETECTED ->
+            NotificationReadTelemetry(result = "skip", reason = "code_not_detected", statusOk = true)
+        CodeNotificationReadCoordinator.Decision.NO_READ_ACTION ->
+            NotificationReadTelemetry(result = "skip", reason = "no_read_action", statusOk = true)
+    }

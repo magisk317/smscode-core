@@ -4,6 +4,7 @@ import android.app.Notification
 import io.github.magisk317.xposed.logging.XLog
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -149,5 +150,26 @@ class CodeNotificationReadCoordinatorTest {
         }
         assertEquals(CodeNotificationReadCoordinator.Decision.MARK_AS_READ_SENT, decision)
         assertEquals(1, sent)
+    }
+
+    @Test
+    fun `notification decisions use schema result values and stable reasons`() {
+        val expected = mapOf(
+            CodeNotificationReadCoordinator.Decision.SELF_POSTED to
+                NotificationReadTelemetry("skip", "self_posted", true),
+            CodeNotificationReadCoordinator.Decision.MARK_AS_READ_SENT to
+                NotificationReadTelemetry("ok", "mark_as_read_sent", true),
+            CodeNotificationReadCoordinator.Decision.REJECTED_PACKAGE to
+                NotificationReadTelemetry("skip", "rejected_package", true),
+            CodeNotificationReadCoordinator.Decision.CODE_NOT_DETECTED to
+                NotificationReadTelemetry("skip", "code_not_detected", true),
+            CodeNotificationReadCoordinator.Decision.NO_READ_ACTION to
+                NotificationReadTelemetry("skip", "no_read_action", true),
+        )
+
+        expected.forEach { (decision, telemetry) ->
+            assertEquals(telemetry, decision.telemetryOutcome())
+        }
+        assertTrue(expected.values.all { it.result in setOf("ok", "error", "skip") })
     }
 }
