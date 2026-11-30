@@ -5,6 +5,7 @@ import android.content.Intent
 import io.github.magisk317.xposed.runtime.contract.logging.LogRoute
 import io.github.magisk317.smscode.runtime.verification.SmsIntentHookSupport
 import io.github.magisk317.smscode.xposed.hook.telephony.SmsHookCapabilities
+import io.github.magisk317.smscode.xposed.hook.telephony.SmsHookRuntimeSession
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.xposed.BaseHook
 import io.github.magisk317.xposed.LoadParam
@@ -130,6 +131,7 @@ class MmsEntryPointHook(
 ) : BaseHook() {
 
     private val smsOperationExecutor = Executors.newSingleThreadExecutor()
+    private val runtimeSession = SmsHookRuntimeSession(applicationId = host.applicationId)
 
     override fun onLoadPackage(param: LoadParam) {
         XLog.withRoute(LogRoute.SMS_HOOK.id) {
@@ -139,6 +141,7 @@ class MmsEntryPointHook(
 
     override fun onHotReloading() {
         smsOperationExecutor.shutdownNow()
+        runtimeSession.reset()
     }
 
     private fun onLoadPackageRouted(lpparam: LoadParam) {
@@ -208,10 +211,24 @@ class MmsEntryPointHook(
         val action = intent.action
         if (!SmsIntentHookSupport.isSmsAction(action)) return
         val eventId = SmsIntentHookSupport.ensureEventId(intent)
-        val pluginContext = runCatching {
-            context.createPackageContext(host.applicationId, Context.CONTEXT_IGNORE_SECURITY)
-        }.getOrNull()
-        val verboseDiag = pluginContext != null && host.isVerboseLogMode(pluginContext)
+        val runtime = runtimeSession.initialize(context)
+        val pluginContext = runtime?.pluginContext
+        if (pluginContext == null) {
+            XLog.e(
+                message = "MmsMessagesHook context unavailable: source=%s event_id=%s package=%s",
+                source,
+                eventId,
+                host.applicationId,
+            )
+            emitDispatch(
+                result = "skip",
+                reason = "context_unavailable",
+                eventId = eventId,
+                source = source,
+            )
+            return
+        }
+        val verboseDiag = host.isVerboseLogMode(pluginContext)
         if (verboseDiag) {
             XLog.w(
                 message = "Diag MMS SMS entry: source=%s action=%s event_id=%s owner=%s",
@@ -252,16 +269,15 @@ class MmsEntryPointHook(
             )
             return
         }
-        val resolvedPluginContext = pluginContext ?: return
-        host.onPluginContextReady(resolvedPluginContext, context, source)
-        val evaluation = host.evaluateBlock(resolvedPluginContext, intent, eventId, "mms") ?: return
-        host.onBlacklistEvaluated(resolvedPluginContext, evaluation, eventId, "mms")
+        host.onPluginContextReady(pluginContext, context, source)
+        val evaluation = host.evaluateBlock(pluginContext, intent, eventId, "mms") ?: return
+        host.onBlacklistEvaluated(pluginContext, evaluation, eventId, "mms")
         val blacklistedSms = evaluation.smsMsg
         if (evaluation.blacklistDeleteOnly && blacklistedSms != null) {
             smsOperationExecutor.execute {
                 XLog.withRoute(LogRoute.SMS_HOOK.id) {
                     runCatching {
-                        host.deleteSmsFromInbox(resolvedPluginContext, context, blacklistedSms)
+                        host.deleteSmsFromInbox(pluginContext, context, blacklistedSms)
                     }
                         .onFailure {
                             XLog.w(
@@ -295,7 +311,7 @@ class MmsEntryPointHook(
             ),
             statusOk = true,
         )
-        host.runParseWorker(resolvedPluginContext, context, intent, eventId)
+        host.runParseWorker(pluginContext, context, intent, eventId)
         param.result = SmsIntentHookSupport.defaultResultForType((param.method as? Method)?.returnType)
     }
 

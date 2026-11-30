@@ -72,8 +72,20 @@ class SmsBlockEvaluator<M : SmsMessage>(
         }
         val deleteOnlyBlacklist = blacklistResult.matched && blacklistResult.actionDelete
         val body = smsMsg?.body.orEmpty()
+        val blockSmsEnabled = blockSmsEnabledReader(pluginContext)
         val shouldParseCode =
-            body.isNotBlank() && (blacklistResult.actionBlock || blockSmsEnabledReader(pluginContext))
+            body.isNotBlank() && (blacklistResult.actionBlock || blockSmsEnabled)
+        XLog.i(
+            message = "Diag %s block gate: event_id=%s bodyPresent=%s blockSms=%s blacklistBlock=%s " +
+                "entitlement=%s shouldParse=%s",
+            source,
+            eventId,
+            body.isNotBlank(),
+            blockSmsEnabled,
+            blacklistResult.actionBlock,
+            entitlementAllowed,
+            shouldParseCode,
+        )
         val smsCode = if (shouldParseCode) {
             runBlocking { smsCodeParser(pluginContext, body) }.orEmpty()
         } else {
