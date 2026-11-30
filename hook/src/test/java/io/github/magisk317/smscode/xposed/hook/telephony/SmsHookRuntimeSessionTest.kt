@@ -116,4 +116,30 @@ class SmsHookRuntimeSessionTest {
         val runtime = session.initialize(secondPhoneContext)
         assertEquals(secondPhoneContext, runtime!!.phoneContext)
     }
+
+    @Test
+    fun initialize_retriesAfterResolverFailure() {
+        val phoneContext = mockk<Context>(relaxed = true)
+        val pluginContext = mockk<Context>(relaxed = true)
+        var resolveCalls = 0
+        val session = SmsHookRuntimeSession(
+            applicationId = "io.github.magisk317.test",
+            pluginContextResolver = { _, _ ->
+                resolveCalls += 1
+                if (resolveCalls == 1) {
+                    error("package context not ready")
+                }
+                pluginContext
+            },
+        )
+
+        assertNull(session.initialize(phoneContext))
+        val runtime = session.currentOrResolve()
+
+        assertNotNull(runtime)
+        assertEquals(pluginContext, runtime!!.pluginContext)
+        assertEquals(2, resolveCalls)
+    }
+
+
 }

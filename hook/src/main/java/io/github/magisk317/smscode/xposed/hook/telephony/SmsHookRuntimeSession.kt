@@ -2,7 +2,9 @@ package io.github.magisk317.smscode.xposed.hook.telephony
 
 import android.content.Context
 import io.github.magisk317.smscode.runtime.verification.VerificationRuntimeContext
+import io.github.magisk317.xposed.capability.helper.ModuleContextResolver
 import io.github.magisk317.xposed.capability.helper.SmsHookContextRecovery
+import io.github.magisk317.xposed.logging.XLog
 
 /** Runtime contexts resolved inside a telephony hook process. */
 data class SmsHookRuntimeContext(
@@ -19,9 +21,7 @@ class SmsHookRuntimeSession(
     private val applicationId: String,
     private val fallbackPackageName: String? = null,
     private val pluginContextResolver: (Context, String) -> Context? = { phoneContext, packageName ->
-        runCatching {
-            phoneContext.createPackageContext(packageName, Context.CONTEXT_IGNORE_SECURITY)
-        }.getOrNull()
+        ModuleContextResolver.resolve(packageName, phoneContext)
     },
     private val fallbackPhoneContextResolver: (Any?) -> Context? = { owner ->
         SmsHookContextRecovery.resolve(owner, "handler")?.context
@@ -77,13 +77,23 @@ class SmsHookRuntimeSession(
 
     private fun currentOrResolveLocked(): SmsHookRuntimeContext? {
         val resolvedPhoneContext = phoneContext ?: return null
-        val resolvedPluginContext = pluginContext ?: pluginContextResolver(
-            resolvedPhoneContext,
-            applicationId,
-        )?.also { resolved ->
+        val resolvedPluginContext = pluginContext ?: runCatching {
+            pluginContextResolver(resolvedPhoneContext, applicationId)
+        }.onFailure { error ->
+            XLog.e(
+                message = "SmsHookRuntimeSession plugin context resolve failed: %s",
+                error,
+            )
+        }.getOrNull()?.also { resolved ->
             pluginContext = resolved
             onPluginContextResolved(resolved, resolvedPhoneContext)
-        } ?: return null
+        } ?: run {
+            XLog.w(
+                message = "SmsHookRuntimeSession plugin context unavailable: package=%s",
+                applicationId,
+            )
+            return null
+        }
         return SmsHookRuntimeContext(
             phoneContext = resolvedPhoneContext,
             pluginContext = resolvedPluginContext,
