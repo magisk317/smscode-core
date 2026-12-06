@@ -95,8 +95,6 @@ object RuntimeLogStore {
     // cross-UID permission-bit hook.
     private val fileStore = DailyJsonlLogStore(
         onFileWritten = { file ->
-            StorageUtils.setFileWorldReadable(file, 2)
-            StorageUtils.setFileWorldWritable(file, 1)
         },
     )
     private val buffer = ArrayDeque<RuntimeLogEntry>(MAX_BUFFER_SIZE)
@@ -318,7 +316,6 @@ object RuntimeLogStore {
         val content = exportText(minutes = minutes, keyword = keyword, limit = limit)
         val exported = runCatching {
             file.writeText(content.ifBlank { "No logs." })
-            StorageUtils.setFileWorldReadable(file, 2)
             file
         }.getOrNull()
         val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)

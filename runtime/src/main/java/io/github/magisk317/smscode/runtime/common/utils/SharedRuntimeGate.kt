@@ -64,7 +64,7 @@ object SharedRuntimeGate {
         maxEntries: Int = DEFAULT_MAX_ENTRIES,
     ): ClaimResult {
         return claimAllWithinWindow(
-            file = File(StorageUtils.getExternalFilesDir(context), fileName),
+            file = File(StorageUtils.getFilesDir(context), fileName),
             keys = keys,
             windowMs = windowMs,
             maxEntries = maxEntries,
@@ -125,7 +125,7 @@ object SharedRuntimeGate {
         context: Context,
         fileName: String,
         block: (RandomAccessFile) -> T,
-    ): T? = withFileLock(File(StorageUtils.getExternalFilesDir(context), fileName), block)
+    ): T? = withFileLock(File(StorageUtils.getFilesDir(context), fileName), block)
 
     fun <T> withFileLock(
         file: File,

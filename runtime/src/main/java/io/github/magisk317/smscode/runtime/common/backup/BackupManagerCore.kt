@@ -62,7 +62,7 @@ object BackupManagerCore {
 
     @JvmStatic
     fun getBackupDir(context: Context, config: BackupManagerConfig): File {
-        val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir
+        val baseDir = File(context.filesDir, Environment.DIRECTORY_DOCUMENTS).apply { mkdirs() }
         return File(baseDir, config.backupDirectoryName)
     }
 
