@@ -161,8 +161,6 @@ object LogBundleExporter {
                     val detail = error?.message ?: error?.javaClass?.simpleName ?: message
                     logError(config.logTag, "$message: $detail")
                 },
-                makeWorldReadable = true,
-                worldReadableParentDepth = 1,
             )
             MagiskOtel.event(
                 name = "app.monitor",
