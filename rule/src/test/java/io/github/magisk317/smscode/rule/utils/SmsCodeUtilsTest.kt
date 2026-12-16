@@ -53,7 +53,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts verification code with 验证密码 keyword and rejects data unit tokens`() = runBlocking {
+    fun `parse extracts verification code with a non-ascii password keyword and rejects data unit tokens`() = runBlocking {
         val sms = "【中国移动客户端】验证密码：037481。尊敬的客户，您好！您正在中国移动线上渠道为     号码兑换流量红包100MB（24小时），资费0元，包含流量100MB，办理成功后立即生效，24小时后失效，验证码有效期2分钟，若非本人操作请勿泄露，任何索取行为均可能涉嫌诈骗。"
 
         // Rule for Gmail (targeted to package, should not fallback to 100MB)
