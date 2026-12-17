@@ -59,6 +59,48 @@ class AutoInputResultProcessorTest {
         )
     }
 
+    @Test
+    fun `a deliberate focus refusal is a skip and not an error`() {
+        assertEquals(
+            AutoInputResultProcessor.TelemetryOutcome(telemetryResult = "skip", statusOk = true),
+            AutoInputResultProcessor.telemetryOutcome(
+                RESULT.copy(reason = AutoInputResultBroadcastContract.REASON_NO_INJECTABLE_WINDOW),
+            ),
+        )
+    }
+
+    @Test
+    fun `real injection failures stay errors and successes stay ok`() {
+        assertEquals(
+            AutoInputResultProcessor.TelemetryOutcome(telemetryResult = "error", statusOk = false),
+            AutoInputResultProcessor.telemetryOutcome(RESULT),
+        )
+        assertEquals(
+            AutoInputResultProcessor.TelemetryOutcome(telemetryResult = "ok", statusOk = true),
+            AutoInputResultProcessor.telemetryOutcome(RESULT.copy(success = true, reason = null)),
+        )
+    }
+
+    @Test
+    fun `a refused result is still accepted so the attempt keeps its reason`() = runBlocking {
+        val intent = FakeIntent(ACTION).apply {
+            putExtra(AutoInputResultBroadcastContract.EXTRA_ATTEMPT_ID, RESULT.attemptId)
+            putExtra(AutoInputResultBroadcastContract.EXTRA_SUCCESS, false)
+            putExtra(
+                AutoInputResultBroadcastContract.EXTRA_REASON,
+                AutoInputResultBroadcastContract.REASON_NO_INJECTABLE_WINDOW,
+            )
+            putExtra(AutoInputBroadcastContract.EXTRA_IPC_TOKEN, "token")
+        }
+
+        assertEquals(
+            AutoInputResultProcessor.ValidationResult.Accepted(
+                RESULT.copy(reason = AutoInputResultBroadcastContract.REASON_NO_INJECTABLE_WINDOW),
+            ),
+            AutoInputResultProcessor.validate(intent, ACTION) { "token" },
+        )
+    }
+
     private fun resultIntent(token: String): Intent = FakeIntent(ACTION).apply {
         putExtra(AutoInputResultBroadcastContract.EXTRA_ATTEMPT_ID, RESULT.attemptId)
         putExtra(AutoInputResultBroadcastContract.EXTRA_SUCCESS, RESULT.success)

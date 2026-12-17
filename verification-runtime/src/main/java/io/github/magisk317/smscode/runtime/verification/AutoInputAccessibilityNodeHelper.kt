@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
+import io.github.magisk317.xposed.runtime.contract.autoinput.AutoInputFallbackPolicy
 import io.github.magisk317.xposed.logging.XLog
 
 object AutoInputAccessibilityNodeHelper {
@@ -18,6 +19,7 @@ object AutoInputAccessibilityNodeHelper {
         root: AccessibilityNodeInfo?,
         code: String,
         autoEnter: Boolean,
+        homePackages: Set<String> = emptySet(),
     ): Result {
         val activeRoot = root ?: return Result(false, "none", "no_active_window")
         val windowPackage = activeRoot.packageName?.toString().orEmpty()
@@ -34,6 +36,21 @@ object AutoInputAccessibilityNodeHelper {
                 return focusedResult.copy(strategy = "focused_node", windowPackage = windowPackage)
             }
             XLog.w(message = "Accessibility focused-node input failed: reason=%s", focusedResult.reason)
+        }
+
+        // A launcher keeps its search field in the same tree, so "find something
+        // editable and set the code on it" would type the verification code into
+        // the desktop search box. On a launcher or the system shell only a node
+        // the user focused themselves counts. The reason stays `no_editable_node`
+        // on purpose: the window-settle retry is what distinguishes "we are still
+        // on the home screen because the target app has not drawn yet" from "the
+        // user really is standing on the launcher", and it must keep running.
+        if (AutoInputFallbackPolicy.isUnsafeAutoInputWindow(windowPackage, homePackages)) {
+            XLog.w(
+                message = "Accessibility editable-node search refused on shell window: pkg=%s",
+                windowPackage.ifBlank { "<unknown>" },
+            )
+            return Result(false, "none", "no_editable_node", windowPackage)
         }
 
         val editableNodes = collectEditableNodes(activeRoot)

@@ -23,6 +23,11 @@ object AutoInputResultProcessor {
         ) : ValidationResult
     }
 
+    data class TelemetryOutcome(
+        val telemetryResult: String,
+        val statusOk: Boolean,
+    )
+
     enum class PersistenceOutcome {
         UPDATED,
         UPSERTED,
@@ -55,12 +60,31 @@ object AutoInputResultProcessor {
                 receivedTokenEmpty = receivedToken.isNullOrBlank(),
             )
         }
+        val outcome = telemetryOutcome(result)
         emitResult(
-            result = if (result.success) "ok" else "error",
-            statusOk = result.success,
+            result = outcome.telemetryResult,
+            statusOk = outcome.statusOk,
             reason = result.reason ?: if (result.success) "accepted" else "failed",
         )
         return ValidationResult.Accepted(result)
+    }
+
+    /**
+     * Maps an injection result onto the shared `auto.input` telemetry outcome.
+     *
+     * A refusal to type into a launcher is a decision to stay out of the way,
+     * not a broken input path. Counting it as an error would bury real
+     * injection failures in the daily report every time a code arrives while
+     * the user happens to be on the desktop, so it is reported as `skip` and
+     * both products take the classification from here instead of re-deriving
+     * `success` into `ok` / `error` at their own call sites.
+     */
+    fun telemetryOutcome(result: AutoInputResultBroadcastContract.Result): TelemetryOutcome {
+        if (result.success) return TelemetryOutcome(telemetryResult = "ok", statusOk = true)
+        if (AutoInputResultBroadcastContract.isIntentionalSkipReason(result.reason)) {
+            return TelemetryOutcome(telemetryResult = "skip", statusOk = true)
+        }
+        return TelemetryOutcome(telemetryResult = "error", statusOk = false)
     }
 
     private fun emitResult(
