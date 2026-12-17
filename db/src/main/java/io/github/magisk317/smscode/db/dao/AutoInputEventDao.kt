@@ -2,6 +2,7 @@ package io.github.magisk317.smscode.db.dao
 
 import androidx.room.*
 import io.github.magisk317.smscode.db.entity.AutoInputEvent
+import io.github.magisk317.xposed.runtime.contract.autoinput.AutoInputResultBroadcastContract
 
 @Dao
 interface AutoInputEventDao {
@@ -31,6 +32,18 @@ interface AutoInputEventDao {
     @Query("SELECT COUNT(*) FROM auto_input_event WHERE attempt_at >= :fromMs AND success = 1")
     suspend fun countSuccess(fromMs: Long): Long
 
-    @Query("SELECT COUNT(*) FROM auto_input_event WHERE attempt_at >= :fromMs AND success = 0")
+    /**
+     * Deliberate refusals to type are excluded: a row carrying
+     * `no_injectable_window` records that the injector stayed out of a
+     * launcher's way, which is not a failed input. The predicate comes from
+     * [AutoInputResultBroadcastContract.EXCLUDE_INTENTIONAL_REFUSALS_SQL] so the
+     * reason constant and this query cannot drift apart.
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM auto_input_event
+        WHERE attempt_at >= :fromMs AND success = 0
+        """ + AutoInputResultBroadcastContract.EXCLUDE_INTENTIONAL_REFUSALS_SQL,
+    )
     suspend fun countFailed(fromMs: Long): Long
 }
