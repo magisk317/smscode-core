@@ -8,8 +8,7 @@ import io.github.magisk317.smscode.rule.model.SmsCodeParseResult
 import io.github.magisk317.smscode.rule.model.SmsCodeParseSource
 import io.github.magisk317.smscode.rule.model.SmsCodeParseSourceKind
 import io.github.magisk317.smscode.rule.model.SmsCodeRuleSpec
-import java.util.Locale
-import java.util.regex.Pattern
+import kotlin.jvm.JvmStatic
 
 object SmsCodeUtils {
     private data class InternalRule(
@@ -99,14 +98,8 @@ object SmsCodeUtils {
 
     @JvmStatic
     fun parseCompanyCandidates(content: String): List<String> {
-        val regex = "((?<=【)(.*?)(?=】))|((?<=\\[)(.*?)(?=\\]))"
-        val pattern = Pattern.compile(regex)
-        val matcher = pattern.matcher(content)
-        val possibleCompanies = mutableListOf<String>()
-        while (matcher.find()) {
-            possibleCompanies.add(matcher.group())
-        }
-        return possibleCompanies
+        val regex = Regex("((?<=【)(.*?)(?=】))|((?<=\\[)(.*?)(?=\\]))")
+        return regex.findAll(content).mapTo(mutableListOf()) { it.value }
     }
 
     @JvmStatic
@@ -116,10 +109,7 @@ object SmsCodeUtils {
     }
 
     private fun containsChinese(text: String): Boolean {
-        val regex = "[一-龥]|。"
-        val pattern = Pattern.compile(regex)
-        val matcher = pattern.matcher(text)
-        return matcher.find()
+        return Regex("[一-龥]|。").containsMatchIn(text)
     }
 
     private fun buildEffectiveRules(
@@ -178,7 +168,7 @@ object SmsCodeUtils {
         rules: List<InternalRule>,
         source: SmsCodeParseSource?,
     ): SmsCodeParseResult {
-        val lowerContent = content.lowercase(Locale.ROOT)
+        val lowerContent = content.lowercase()
         var fallbackResult: SmsCodeParseResult? = null
         // Determine this before iterating: a generic rule may sort before the targeted
         // rule, so discovering the mismatch while iterating would let that fallback
@@ -201,22 +191,19 @@ object SmsCodeUtils {
 
             val keywordPattern = runCatching {
                 if (isBuiltin) {
-                    Pattern.compile(rule.codeKeyword)
+                    Regex(rule.codeKeyword)
                 } else {
-                    // UNICODE_CASE keeps catalog keyword ranges working for cased
-                    // non-ASCII scripts (Cyrillic, Greek); ASCII-only folding would
-                    // silently empty them and skip the rule.
-                    Pattern.compile(
-                        Pattern.quote(rule.codeKeyword),
-                        Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE,
-                    )
+                    // Kotlin IGNORE_CASE maps to CASE_INSENSITIVE|UNICODE_CASE on
+                    // JVM: catalog keyword ranges keep working for cased non-ASCII
+                    // scripts (Cyrillic, Greek), as the original UNICODE_CASE flag did.
+                    Regex(Regex.escape(rule.codeKeyword), RegexOption.IGNORE_CASE)
                 }
             }.getOrNull() ?: continue
 
-            if (!isBuiltin && !lowerContent.contains(rule.codeKeyword.lowercase(Locale.ROOT))) {
+            if (!isBuiltin && !lowerContent.contains(rule.codeKeyword.lowercase())) {
                 continue
             }
-            if (isBuiltin && !keywordPattern.matcher(content).find()) {
+            if (isBuiltin && !keywordPattern.containsMatchIn(content)) {
                 continue
             }
 
@@ -234,7 +221,7 @@ object SmsCodeUtils {
             if (extractedCode.isBlank()) continue
 
             val company = rule.company?.trim().orEmpty()
-            val companyMatched = company.isNotEmpty() && lowerContent.contains(company.lowercase(Locale.ROOT))
+            val companyMatched = company.isNotEmpty() && lowerContent.contains(company.lowercase())
             val isTargeted = !rule.packageNameHint.isNullOrBlank() || !rule.senderRegex.isNullOrBlank()
             val isTargetedSourceMatched = isTargeted && isExplicitSourceMatch(rule, source)
             val isGeneric = company.isEmpty() && !isTargeted
@@ -280,21 +267,21 @@ object SmsCodeUtils {
         val company = rule.company?.trim().orEmpty()
         val senderRegex = rule.senderRegex?.trim().orEmpty()
         if (company.isEmpty() && senderRegex.isEmpty()) return false
-        if (company.isNotEmpty() && lowerContent.contains(company.lowercase(Locale.ROOT))) return true
+        if (company.isNotEmpty() && lowerContent.contains(company.lowercase())) return true
         if (senderRegex.isEmpty()) return false
-        val pattern = runCatching { Pattern.compile(senderRegex, Pattern.CASE_INSENSITIVE) }.getOrNull()
+        val pattern = runCatching { Regex(senderRegex, RegexOption.IGNORE_CASE) }.getOrNull()
             ?: return false
         val sourceTexts = listOfNotNull(
             source.sender?.trim()?.takeIf { it.isNotEmpty() },
             source.title?.trim()?.takeIf { it.isNotEmpty() },
             source.channelId?.trim()?.takeIf { it.isNotEmpty() },
         )
-        return sourceTexts.any { pattern.matcher(it).find() }
+        return sourceTexts.any { pattern.containsMatchIn(it) }
     }
 
     private fun extractCodeForRule(
         codeRegex: String,
-        keywordPattern: Pattern,
+        keywordPattern: Regex,
         content: String,
         rejectedSuffixes: List<String>,
     ): String {
@@ -310,18 +297,16 @@ object SmsCodeUtils {
 
     private fun getSmsCode(
         codeRegex: String,
-        keywordPattern: Pattern,
+        keywordPattern: Regex,
         content: String,
         rejectedSuffixes: List<String>,
     ): String {
-        val matcher = runCatching {
-            Pattern.compile(codeRegex).matcher(content)
-        }.getOrNull() ?: return ""
+        val codePattern = runCatching { Regex(codeRegex) }.getOrNull() ?: return ""
         val possibleCodes = mutableListOf<CodeCandidate>()
-        while (matcher.find()) {
-            val candidate = matcher.group()
-            if (isLikelyRejectedCodeToken(candidate, content, matcher.start(), rejectedSuffixes)) continue
-            possibleCodes.add(CodeCandidate(code = candidate, start = matcher.start()))
+        for (match in codePattern.findAll(content)) {
+            val candidate = match.value
+            if (isLikelyRejectedCodeToken(candidate, content, match.range.first, rejectedSuffixes)) continue
+            possibleCodes.add(CodeCandidate(code = candidate, start = match.range.first))
         }
         if (possibleCodes.isEmpty()) return ""
 
@@ -354,14 +339,8 @@ object SmsCodeUtils {
         return smsCode
     }
 
-    private fun findKeywordRanges(keywordPattern: Pattern, content: String): List<IntRange> {
-        val ranges = mutableListOf<IntRange>()
-        val matcher = keywordPattern.matcher(content)
-        while (matcher.find()) {
-            ranges.add(matcher.start() until matcher.end())
-        }
-        return ranges
-    }
+    private fun findKeywordRanges(keywordPattern: Regex, content: String): List<IntRange> =
+        keywordPattern.findAll(content).map { it.range }.toList()
 
     private fun isNearToKeyword(keywordRanges: List<IntRange>, candidate: CodeCandidate): Boolean =
         distanceToKeywordRanges(keywordRanges, candidate) <= KEYWORD_DISTANCE_THRESHOLD
@@ -408,7 +387,7 @@ object SmsCodeUtils {
         val nextChar = content.getOrNull(candidateIdx + candidate.length)
         val contextStart = (candidateIdx - 8).coerceAtLeast(0)
         val contextEnd = (candidateIdx + candidate.length + 8).coerceAtMost(content.length)
-        val nearby = content.substring(contextStart, contextEnd).lowercase(Locale.ROOT)
+        val nearby = content.substring(contextStart, contextEnd).lowercase()
         if (nearby.contains("http://") || nearby.contains("https://") || nearby.contains("www.")) {
             return true
         }
@@ -441,7 +420,7 @@ object SmsCodeUtils {
         rejectedSuffixes: List<String>,
     ): Boolean {
         if (candidate.none(Char::isDigit)) return true
-        if (candidate.lowercase(Locale.ROOT) in urlSchemeTokens) return true
+        if (candidate.lowercase() in urlSchemeTokens) return true
         return isLikelyDateTimeToken(candidate, content, candidateIndex) ||
             isLikelyUrlToken(candidate, content, candidateIndex) ||
             isLikelyDecimalAmountToken(candidate, content, candidateIndex) ||
@@ -455,17 +434,17 @@ object SmsCodeUtils {
         rejectedSuffixes: List<String>,
     ): Boolean {
         if (rejectedSuffixes.isEmpty()) return false
-        val cLower = candidate.lowercase(Locale.ROOT)
+        val cLower = candidate.lowercase()
         for (suffix in rejectedSuffixes) {
-            val sLower = suffix.lowercase(Locale.ROOT)
+            val sLower = suffix.lowercase()
             if (cLower.endsWith(sLower) && cLower.dropLast(sLower.length).any(Char::isDigit)) {
                 return true
             }
         }
         val nextIdx = candidateIndex + candidate.length
-        val remaining = content.substring(nextIdx.coerceAtMost(content.length)).trimStart().lowercase(Locale.ROOT)
+        val remaining = content.substring(nextIdx.coerceAtMost(content.length)).trimStart().lowercase()
         for (suffix in rejectedSuffixes) {
-            val sLower = suffix.lowercase(Locale.ROOT)
+            val sLower = suffix.lowercase()
             if (remaining.startsWith(sLower)) {
                 return true
             }
@@ -499,7 +478,7 @@ object SmsCodeUtils {
 
         val senderRegex = rule.senderRegex?.trim().orEmpty()
         if (senderRegex.isEmpty()) return true
-        val pattern = runCatching { Pattern.compile(senderRegex, Pattern.CASE_INSENSITIVE) }.getOrNull()
+        val pattern = runCatching { Regex(senderRegex, RegexOption.IGNORE_CASE) }.getOrNull()
             ?: return false
         val sourceTexts = listOfNotNull(
             source.sender?.trim()?.takeIf { it.isNotEmpty() },
@@ -507,7 +486,7 @@ object SmsCodeUtils {
             source.channelId?.trim()?.takeIf { it.isNotEmpty() },
         )
         if (sourceTexts.isEmpty()) return false
-        return sourceTexts.any { pattern.matcher(it).find() }
+        return sourceTexts.any { pattern.containsMatchIn(it) }
     }
 
     private fun isExplicitSourceMatch(rule: SmsCodeRuleSpec, source: SmsCodeParseSource?): Boolean {
@@ -524,14 +503,14 @@ object SmsCodeUtils {
         }
 
         if (senderRegex.isNotEmpty()) {
-            val pattern = runCatching { Pattern.compile(senderRegex, Pattern.CASE_INSENSITIVE) }.getOrNull()
+            val pattern = runCatching { Regex(senderRegex, RegexOption.IGNORE_CASE) }.getOrNull()
                 ?: return false
             val sourceTexts = listOfNotNull(
                 source.sender?.trim()?.takeIf { it.isNotEmpty() },
                 source.title?.trim()?.takeIf { it.isNotEmpty() },
                 source.channelId?.trim()?.takeIf { it.isNotEmpty() },
             )
-            if (sourceTexts.none { pattern.matcher(it).find() }) {
+            if (sourceTexts.none { pattern.containsMatchIn(it) }) {
                 return false
             }
         }

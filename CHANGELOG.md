@@ -3,6 +3,15 @@
 ## Unreleased
 
 ### Added
+- Converted `rule` into a Kotlin Multiplatform module (`jvm` + `iosArm64` + `iosSimulatorArm64`,
+  packaged as a static `SmsCodeRules` framework) so the iOS companion embeds the same extraction
+  brain as the Android agent; engine, catalog models, rule specs, and the repository contract
+  live in `commonMain` while the blacklist surface and test fixtures stay in `jvmMain`. JVM
+  behavior is unchanged: the `java.util` regex/locale calls became the common `Regex` API (the
+  same JVM engine behind Kotlin `Regex`), and the JVM test suite moved to `jvmTest` verbatim.
+- Added `rule.notification.NotificationSmsCodeRules`: the notification-style keyword vocabulary
+  and targeted brand rules extracted from the xposed hook entry, so Android analyzers and the
+  iOS companion cannot drift recordType/smsCode decisions per platform.
 - Added shared-repo governance docs for module boundaries, compatibility expectations, and testing policy.
 - Added direct JVM coverage for `domain` parsing, blacklist matching, and dedup helpers.
 - Added a neutral runtime preferences foundation with typed specs/snapshots, atomic change sets,

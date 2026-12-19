@@ -1,7 +1,6 @@
 package io.github.magisk317.smscode.rule.catalog
 
 import io.github.magisk317.smscode.rule.model.SmsCodeRuleSpec
-import java.util.regex.Pattern
 
 object SmsCodeRuleMerger {
     fun merge(
@@ -22,6 +21,6 @@ object SmsCodeRuleMerger {
 
     private fun isValidRule(rule: SmsCodeRuleSpec): Boolean {
         if (rule.codeKeyword.isBlank() || rule.codeRegex.isBlank()) return false
-        return runCatching { Pattern.compile(rule.codeRegex) }.isSuccess
+        return runCatching { rule.codeRegex.toRegex() }.isSuccess
     }
 }
