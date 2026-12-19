@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Verified the native leg of the `rule` engine: the common suites run green on a macosArm64 host
+  (41 tests on the Kotlin/Native unified regex engine, the same engine iosArm64 ships), covering
+  the inline (?i keyword group, lookbehind/lookahead and CJK/Eastern-Arabic digit cases.
 - Ported the `rule` unit suites to `commonTest` (kotlin.test) so every target runs them: on iOS the
   suite doubles as the acceptance gate proving the Kotlin/Native regex engine accepts the keyword
   vocabulary (inline (?i groups, lookbehind/lookahead, CJK ranges) before code extraction is enabled.

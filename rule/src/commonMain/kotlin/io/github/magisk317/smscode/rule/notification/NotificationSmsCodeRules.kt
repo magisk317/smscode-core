@@ -11,10 +11,10 @@ import io.github.magisk317.smscode.rule.utils.SmsCodeUtils
  * regex, code regexes and the targeted brand rules. Diverging vocabularies
  * would drift recordType/smsCode per platform against the same backend.
  *
- * NOTE for native hosts: [KEYWORDS_REGEX] carries a Java-style inline flag
- * group (?i...); the JVM engine has always accepted it, but the iOS runtime
- * must confirm the Kotlin/Native regex engine compiles it before iOS enables
- * code extraction (the parse call degrades to "no code" if it does not).
+ * Native hosts: [KEYWORDS_REGEX] carries a Java-style inline flag group
+ * (?i...). The Kotlin/Native unified engine accepts it — verified by running
+ * the commonTest suites on a macosArm64 host (same engine as iosArm64):
+ * 41 tests green, including this object's six-case contract suite.
  */
 object NotificationSmsCodeRules {
 
