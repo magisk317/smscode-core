@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Added
+- Ported the `rule` unit suites to `commonTest` (kotlin.test) so every target runs them: on iOS the
+  suite doubles as the acceptance gate proving the Kotlin/Native regex engine accepts the keyword
+  vocabulary (inline (?i groups, lookbehind/lookahead, CJK ranges) before code extraction is enabled.
+  `jvmTest` keeps the JUnit 5 runner through `kotlin("test-junit5")`.
+- Added `rule.notification.NotificationSmsCodeRulesTest`: engine-contract cases (English/Chinese
+  keywords, case folding, nearest-token wins, Google Voice rule, quantity-unit rejection) that every
+  capture host must satisfy.
 - Converted `rule` into a Kotlin Multiplatform module (`jvm` + `iosArm64` + `iosSimulatorArm64`,
   packaged as a static `SmsCodeRules` framework) so the iOS companion embeds the same extraction
   brain as the Android agent; engine, catalog models, rule specs, and the repository contract

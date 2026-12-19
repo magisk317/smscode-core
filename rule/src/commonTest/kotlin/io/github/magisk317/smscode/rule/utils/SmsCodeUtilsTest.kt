@@ -4,17 +4,16 @@ import io.github.magisk317.smscode.rule.model.SmsCodeMatchedRuleSource
 import io.github.magisk317.smscode.rule.model.SmsCodeParseSource
 import io.github.magisk317.smscode.rule.model.SmsCodeParseSourceKind
 import io.github.magisk317.smscode.rule.model.SmsCodeRuleSpec
-import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.Test
 
 class SmsCodeUtilsTest {
     private val persianKeywordsRegex = "رمز\\s*یکبار\\s*مصرف|کد\\s*تایید|کد\\s*تأیید|کد\\s*فعالسازی|رمز\\s*پویا|رمز|کد|پویا"
 
     @Test
-    fun `parse prefers custom rule when available`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `parse prefers custom rule when available`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "【Acme】login code is Z9X8, valid for five minutes",
             keywordsRegex = "code",
             rules = listOf(
@@ -32,8 +31,8 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse ignores date like tokens and keeps nearby verification code`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `parse ignores date like tokens and keeps nearby verification code`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "【Acme】2026年03月28日验证码123456，请勿泄露。",
             keywordsRegex = "验证码",
         )
@@ -43,8 +42,8 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse ignores url domain token even when custom keyword is too broad`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `parse ignores url domain token even when custom keyword is too broad`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "请点击 br.pingan.com/zYR 完成后续操作。",
             keywordsRegex = "pin",
         )
@@ -53,7 +52,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts verification code with a non-ascii password keyword and rejects data unit tokens`() = runBlocking {
+    fun `parse extracts verification code with a non-ascii password keyword and rejects data unit tokens`() {
         val sms = "【中国移动客户端】验证密码：037481。尊敬的客户，您好！您正在中国移动线上渠道为     号码兑换流量红包100MB（24小时），资费0元，包含流量100MB，办理成功后立即生效，24小时后失效，验证码有效期2分钟，若非本人操作请勿泄露，任何索取行为均可能涉嫌诈骗。"
 
         // Rule for Gmail (targeted to package, should not fallback to 100MB)
@@ -75,7 +74,7 @@ class SmsCodeUtilsTest {
             source = SmsCodeMatchedRuleSource.OFFICIAL,
         )
 
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = sms,
             keywordsRegex = "验证码|验证密码",
             rules = listOf(gmailRule, chinaMobileRule),
@@ -86,8 +85,8 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse accepts verification code followed by sentence period`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `parse accepts verification code followed by sentence period`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content =
                 "【优速通】您的 Coinbase 验证代码是：123456. " +
                     "请勿与任何人分享此代码；我们的员工绝不会要求您提供代码。",
@@ -99,8 +98,8 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `official rule accepts verification code followed by sentence period`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `official rule accepts verification code followed by sentence period`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "【Acme】验证代码：123456. 请勿泄露。",
             keywordsRegex = "验证代码",
             rules = listOf(
@@ -118,8 +117,8 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse still rejects numeric token inside bare domain`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `parse still rejects numeric token inside bare domain`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "Verification code lookup: example.123456.com",
             keywordsRegex = "code",
         )
@@ -128,8 +127,8 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse skips invalid custom rule and keeps later matching rule`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `parse skips invalid custom rule and keeps later matching rule`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "【Acme】验证码:246810",
             keywordsRegex = "验证码",
             rules = listOf(
@@ -151,8 +150,8 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse can fallback to custom rule when company token is missing`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `parse can fallback to custom rule when company token is missing`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "【验证密码】领奖验证码:2108，5分钟有效；请前往移动云盘APP领取。",
             keywordsRegex = "验证码",
             rules = listOf(
@@ -169,8 +168,8 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse marks official rule hit as official source`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `parse marks official rule hit as official source`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "【Acme】验证码:246810",
             keywordsRegex = "验证码",
             rules = listOf(
@@ -188,8 +187,8 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse prefers strict company hit over relaxed fallback candidate`() = runBlocking {
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+    fun `parse prefers strict company hit over relaxed fallback candidate`() {
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "【Acme】验证码:246810",
             keywordsRegex = "验证码",
             rules = listOf(
@@ -212,7 +211,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse applies packageNameHint only when source is present`() = runBlocking {
+    fun `parse applies packageNameHint only when source is present`() {
         val rule = SmsCodeRuleSpec(
             company = "Gmail",
             codeKeyword = "verification code",
@@ -220,17 +219,17 @@ class SmsCodeUtilsTest {
             packageNameHint = "com.google.android.gm",
         )
 
-        val noSourceNoCompanyResult = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val noSourceNoCompanyResult = SmsCodeUtils.parseSmsCodeResult(
             content = "Your verification code is 731284",
             keywordsRegex = "验证码",
             rules = listOf(rule),
         )
-        val noSourceCompanyMatchedResult = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val noSourceCompanyMatchedResult = SmsCodeUtils.parseSmsCodeResult(
             content = "【Gmail】Your verification code is 731284",
             keywordsRegex = "验证码",
             rules = listOf(rule),
         )
-        val matchedPackageResult = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val matchedPackageResult = SmsCodeUtils.parseSmsCodeResult(
             content = "Your verification code is 731284",
             keywordsRegex = "验证码",
             rules = listOf(rule),
@@ -239,7 +238,7 @@ class SmsCodeUtilsTest {
                 sourceKind = SmsCodeParseSourceKind.APP_NOTIFICATION,
             ),
         )
-        val mismatchedPackageResult = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val mismatchedPackageResult = SmsCodeUtils.parseSmsCodeResult(
             content = "Your verification code is 731284",
             keywordsRegex = "验证码",
             rules = listOf(rule),
@@ -256,7 +255,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse applies senderRegex to notification sender source`() = runBlocking {
+    fun `parse applies senderRegex to notification sender source`() {
         val rule = SmsCodeRuleSpec(
             company = "Voice",
             codeKeyword = "verification code",
@@ -264,7 +263,7 @@ class SmsCodeUtilsTest {
             senderRegex = "Google Voice|voice-noreply@example\\.com",
         )
 
-        val matchedSenderResult = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val matchedSenderResult = SmsCodeUtils.parseSmsCodeResult(
             content = "Your Google Voice verification code is GV42",
             keywordsRegex = "验证码",
             rules = listOf(rule),
@@ -274,7 +273,7 @@ class SmsCodeUtilsTest {
                 sourceKind = SmsCodeParseSourceKind.APP_NOTIFICATION,
             ),
         )
-        val mismatchedSenderResult = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val mismatchedSenderResult = SmsCodeUtils.parseSmsCodeResult(
             content = "Your Google Voice verification code is GV42",
             keywordsRegex = "验证码",
             rules = listOf(rule),
@@ -290,7 +289,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse does not treat url amount date or order numbers as custom-rule codes`() = runBlocking {
+    fun `parse does not treat url amount date or order numbers as custom-rule codes`() {
         val broadRule = SmsCodeRuleSpec(
             company = "Acme",
             codeKeyword = "code",
@@ -303,7 +302,7 @@ class SmsCodeUtilsTest {
             "Your appointment is 2026年07月06日. use code SAVE20 for parking.",
             "Order 246810 has shipped and tracking details are ready. Promo code SAVE20 expires today.",
         ).forEach { content ->
-            val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+            val result = SmsCodeUtils.parseSmsCodeResult(
                 content = content,
                 keywordsRegex = "验证码",
                 rules = listOf(broadRule),
@@ -314,7 +313,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts Persian OTP code with default regex and Persian digits (Issue 267)`() = runBlocking {
+    fun `parse extracts Persian OTP code with default regex and Persian digits (Issue 267)`() {
         val persianSms = """
             انتقال به
             56765*1234
@@ -323,7 +322,7 @@ class SmsCodeUtilsTest {
             تاریخ 1405/06/13 11:33:06
         """.trimIndent()
 
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = persianSms,
             keywordsRegex = persianKeywordsRegex,
         )
@@ -332,7 +331,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts Persian OTP code when digits are Eastern Arabic numerals (Issue 267)`() = runBlocking {
+    fun `parse extracts Persian OTP code when digits are Eastern Arabic numerals (Issue 267)`() {
         // ۵۵۴۱۲۸۸۴ in Persian digits corresponds to 55412884
         val persianDigitsSms = """
             انتقال به
@@ -342,7 +341,7 @@ class SmsCodeUtilsTest {
             تاریخ ۱۴۰۵/۰۶/۱۳ ۱۱:۳۳:۰۶
         """.trimIndent()
 
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = persianDigitsSms,
             keywordsRegex = persianKeywordsRegex,
         )
@@ -351,7 +350,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts Persian OTP code next to short keyword after a long keyword phrase (Issue 267)`() = runBlocking {
+    fun `parse extracts Persian OTP code next to short keyword after a long keyword phrase (Issue 267)`() {
         // 2026-09-26 feedback original: the long phrase "رمز پویا" sits on line 2 while the code
         // follows the bare "رمز" on the last line. Nearness must consider every keyword match,
         // not only the first one, otherwise the real code falls outside the distance threshold.
@@ -364,7 +363,7 @@ class SmsCodeUtilsTest {
             رمز: 942144
         """.trimIndent()
 
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = persianSms,
             keywordsRegex = persianKeywordsRegex,
         )
@@ -373,7 +372,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts Eastern Arabic Persian OTP next to short keyword (Issue 267)`() = runBlocking {
+    fun `parse extracts Eastern Arabic Persian OTP next to short keyword (Issue 267)`() {
         // ۹۴۲۱۴۴ in Persian digits corresponds to 942144
         val persianDigitsSms = """
             بلو
@@ -384,7 +383,7 @@ class SmsCodeUtilsTest {
             رمز: ۹۴۲۱۴۴
         """.trimIndent()
 
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = persianDigitsSms,
             keywordsRegex = persianKeywordsRegex,
         )
@@ -393,7 +392,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse keeps nearest code when a date line follows Persian OTP (Issue 267)`() = runBlocking {
+    fun `parse keeps nearest code when a date line follows Persian OTP (Issue 267)`() {
         // The trailing date yields a 4-digit run closer to the line-2 keyword than the code is,
         // but the code sits immediately after the adjacent "رمز" and must still win.
         val persianSms = """
@@ -406,7 +405,7 @@ class SmsCodeUtilsTest {
             تاریخ 1405/06/13
         """.trimIndent()
 
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = persianSms,
             keywordsRegex = persianKeywordsRegex,
         )
@@ -415,10 +414,10 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse prefers code adjacent to keyword over higher level digit run elsewhere (Issue 267)`() = runBlocking {
+    fun `parse prefers code adjacent to keyword over higher level digit run elsewhere (Issue 267)`() {
         // 654321 is a 6-digit run (higher match level) but it belongs to the order id;
         // 1234 sits right next to the keyword and is the actual code.
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "【Acme】验证码1234，订单号654321已发货，请勿泄露。",
             keywordsRegex = "验证码",
         )
@@ -427,7 +426,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse respects dynamic rejectedSuffixes from rule catalog`() = runBlocking {
+    fun `parse respects dynamic rejectedSuffixes from rule catalog`() {
         val rule = SmsCodeRuleSpec(
             company = "GameService",
             codeKeyword = "code",
@@ -437,7 +436,7 @@ class SmsCodeUtilsTest {
         )
 
         val sms = "GameService code: your bonus is 5000pts! Your code is 123456, valid for 10min."
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = sms,
             keywordsRegex = "code",
             rules = listOf(rule),
@@ -447,7 +446,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts code from catalog rules alone when keywords regex is blank`() = runBlocking {
+    fun `parse extracts code from catalog rules alone when keywords regex is blank`() {
         // Host preference defaults are empty; the bundled rule catalog must fully
         // take over keyword anchoring and extraction (Plan-B end state).
         val sms = "【中国移动客户端】验证密码：037481。尊敬的客户，您好！您正在中国移动线上渠道为     号码兑换流量红包100MB（24小时），资费0元，包含流量100MB，办理成功后立即生效，24小时后失效，验证码有效期2分钟，若非本人操作请勿泄露，任何索取行为均可能涉嫌诈骗。"
@@ -474,7 +473,7 @@ class SmsCodeUtilsTest {
             source = SmsCodeMatchedRuleSource.OFFICIAL,
         )
 
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = sms,
             keywordsRegex = "",
             rules = listOf(gmailRule, chinaMobileRule, genericNumericRule),
@@ -485,7 +484,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse finds nothing with blank keywords regex when generic rules cannot anchor`() = runBlocking {
+    fun `parse finds nothing with blank keywords regex when generic rules cannot anchor`() {
         // Without the targeted china-mobile rule the generic keyword cannot anchor
         // the leading code (beyond the distance threshold), so nothing may be
         // extracted and the quantity-unit tokens must stay rejected.
@@ -498,7 +497,7 @@ class SmsCodeUtilsTest {
             source = SmsCodeMatchedRuleSource.OFFICIAL,
         )
 
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = sms,
             keywordsRegex = "",
             rules = listOf(genericNumericRule),
@@ -508,7 +507,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse suppresses generic fallback when targeted brand mismatches source`() = runBlocking {
+    fun `parse suppresses generic fallback when targeted brand mismatches source`() {
         // A notification claiming another app's brand (sender matches the targeted
         // rule, package does not) must not yield a code via the generic fallback.
         val voiceRule = SmsCodeRuleSpec(
@@ -521,7 +520,7 @@ class SmsCodeUtilsTest {
             source = SmsCodeMatchedRuleSource.OFFICIAL,
         )
 
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "Google Voice\nYour Google Voice verification code is GV42",
             keywordsRegex = "(?i)(?<![a-z])(?:verification|verify|otp|passcode|pin|code)(?![a-z])",
             rules = listOf(voiceRule),
@@ -537,10 +536,10 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `official rule keyword matches across unicode case`() = runBlocking {
+    fun `official rule keyword matches across unicode case`() {
         // Catalog keywords are literal for OFFICIAL rules; the quoted pattern must
         // fold case for non-ASCII scripts (Cyrillic) or the rule is skipped.
-        val result = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val result = SmsCodeUtils.parseSmsCodeResult(
             content = "Код: 482910",
             keywordsRegex = "",
             rules = listOf(

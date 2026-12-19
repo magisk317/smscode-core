@@ -32,6 +32,9 @@ kotlin {
             api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
         jvmMain.dependencies {
             // The blacklist surface still borrows BlacklistMatchResult from the
             // verification contract; that coupling stays on the JVM side.
@@ -41,6 +44,8 @@ kotlin {
 }
 
 dependencies {
+    // kotlin.test on the JVM rides JUnit 5; jupiter stays for jvmTest-only suites.
+    add("jvmTestImplementation", kotlin("test-junit5"))
     add("jvmTestImplementation", libs.junit.jupiter)
     add("jvmTestRuntimeOnly", libs.junit.platform.launcher)
 }

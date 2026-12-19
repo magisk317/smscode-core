@@ -3,13 +3,12 @@ package io.github.magisk317.smscode.rule.catalog
 import io.github.magisk317.smscode.rule.model.SmsCodeMatchedRuleSource
 import io.github.magisk317.smscode.rule.model.SmsCodeRuleSpec
 import io.github.magisk317.smscode.rule.utils.SmsCodeUtils
-import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 class SmsCodeRuleMergerTest {
     @Test
-    fun `merger keeps user rules first and sorts official rules by priority`() = runBlocking {
+    fun `merger keeps user rules first and sorts official rules by priority`() {
         val userRule = SmsCodeRuleSpec(
             company = "Acme",
             codeKeyword = "登录",
@@ -32,12 +31,12 @@ class SmsCodeRuleMergerTest {
             userRules = listOf(userRule),
             officialRules = listOf(officialLow, officialHigh),
         )
-        val userResult = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val userResult = SmsCodeUtils.parseSmsCodeResult(
             content = "【Acme】登录码:4321 验证码:12345",
             keywordsRegex = "验证码|登录码",
             rules = merged,
         )
-        val officialResult = SmsCodeUtils.parseSmsCodeResultIfExists(
+        val officialResult = SmsCodeUtils.parseSmsCodeResult(
             content = "【Acme】验证码:12345",
             keywordsRegex = "验证码",
             rules = merged,
