@@ -313,7 +313,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts Persian OTP code with default regex and Persian digits (Issue 267)`() {
+    fun `parse extracts Persian OTP code with default regex and Persian digits - Issue 267`() {
         val persianSms = """
             انتقال به
             56765*1234
@@ -331,7 +331,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts Persian OTP code when digits are Eastern Arabic numerals (Issue 267)`() {
+    fun `parse extracts Persian OTP code when digits are Eastern Arabic numerals - Issue 267`() {
         // ۵۵۴۱۲۸۸۴ in Persian digits corresponds to 55412884
         val persianDigitsSms = """
             انتقال به
@@ -350,7 +350,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts Persian OTP code next to short keyword after a long keyword phrase (Issue 267)`() {
+    fun `parse extracts Persian OTP code next to short keyword after a long keyword phrase - Issue 267`() {
         // 2026-09-26 feedback original: the long phrase "رمز پویا" sits on line 2 while the code
         // follows the bare "رمز" on the last line. Nearness must consider every keyword match,
         // not only the first one, otherwise the real code falls outside the distance threshold.
@@ -372,7 +372,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse extracts Eastern Arabic Persian OTP next to short keyword (Issue 267)`() {
+    fun `parse extracts Eastern Arabic Persian OTP next to short keyword - Issue 267`() {
         // ۹۴۲۱۴۴ in Persian digits corresponds to 942144
         val persianDigitsSms = """
             بلو
@@ -392,7 +392,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse keeps nearest code when a date line follows Persian OTP (Issue 267)`() {
+    fun `parse keeps nearest code when a date line follows Persian OTP - Issue 267`() {
         // The trailing date yields a 4-digit run closer to the line-2 keyword than the code is,
         // but the code sits immediately after the adjacent "رمز" and must still win.
         val persianSms = """
@@ -414,7 +414,7 @@ class SmsCodeUtilsTest {
     }
 
     @Test
-    fun `parse prefers code adjacent to keyword over higher level digit run elsewhere (Issue 267)`() {
+    fun `parse prefers code adjacent to keyword over higher level digit run elsewhere - Issue 267`() {
         // 654321 is a 6-digit run (higher match level) but it belongs to the order id;
         // 1234 sits right next to the keyword and is the actual code.
         val result = SmsCodeUtils.parseSmsCodeResult(
