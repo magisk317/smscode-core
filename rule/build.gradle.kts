@@ -17,12 +17,13 @@ kotlin {
     targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget> {
         binaries.framework {
             baseName = "SmsCodeRules"
-            // static = true is a Kotlin hard keyword; the new KGP API carries
-            // the choice as a binary option. A static framework keeps the
-            // companion a single-binary ipa (iDroid ad-hoc-signs only the
-            // main executable, so embedded dynamic libraries would stay
-            // unsigned and be rejected by dyld).
-            binaryOptions["binaryType"] = "STATIC_FRAMEWORK"
+            // The Gradle-facing name is isStatic (static is a Kotlin hard
+            // keyword). binaryOptions has no binaryType key: the macOS link
+            // warned "Unknown binary option" and silently stayed dynamic.
+            // Static keeps the companion one signed binary: iDroid ad-hoc
+            // signs only the main executable, so an embedded dynamic
+            // framework would ship unsigned.
+            isStatic = true
         }
     }
 
