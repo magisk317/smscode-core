@@ -27,7 +27,7 @@ class SmsCodeUtilsTest {
 
         assertEquals("Z9X8", result.code)
         assertNotNull(result.matchedRule)
-        assertEquals(SmsCodeMatchedRuleSource.CUSTOM, result.matchedRule?.source)
+        assertEquals(SmsCodeMatchedRuleSource.CUSTOM, result.matchedRule.source)
     }
 
     @Test
