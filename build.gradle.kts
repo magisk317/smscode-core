@@ -63,7 +63,12 @@ val verifyModuleBoundaries = tasks.register("verifyModuleBoundaries") {
             val buildFile = moduleDir.resolve("build.gradle.kts")
             val buildText = buildFile.readText()
 
-            if (!buildText.contains("id(\"magisk.kotlin.library\")")) {
+            // `rule` is Kotlin Multiplatform for the iOS companion (jvm() + ios
+            // targets). KMP is Android-free, so it satisfies the same pure-module
+            // boundary; Android plugins, dependencies and imports stay forbidden.
+            val purePluginApplied = buildText.contains("id(\"magisk.kotlin.library\")") ||
+                (moduleName == "rule" && buildText.contains("alias(libs.plugins.kotlin.multiplatform)"))
+            if (!purePluginApplied) {
                 violations += "$moduleName must apply magisk.kotlin.library"
             }
             (forbiddenPurePluginMarkers + forbiddenPureDependencyMarkers).forEach { marker ->
