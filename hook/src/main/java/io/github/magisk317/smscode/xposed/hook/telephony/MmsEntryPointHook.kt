@@ -2,6 +2,7 @@ package io.github.magisk317.smscode.xposed.hook.telephony
 
 import android.content.Context
 import android.content.Intent
+import android.provider.Telephony
 import io.github.magisk317.xposed.runtime.contract.logging.LogRoute
 import io.github.magisk317.smscode.runtime.verification.SmsIntentHookSupport
 import io.github.magisk317.smscode.xposed.hook.telephony.SmsHookCapabilities
@@ -92,6 +93,23 @@ interface MmsEntryPointHookHost {
         intent: Intent,
         eventId: String,
     )
+
+    /**
+     * Called when a `WAP_PUSH_RECEIVED` intent (MMS M-notification.ind) is
+     * observed at the same entry points as SMS. Hosts owning an outbound
+     * forward pipeline turn the notification into a forwarded record; the
+     * shared flow never blocks the host app on this action and no method
+     * result may be set. Default no-op keeps hosts without MMS handling
+     * (XSC) on their historical behavior.
+     */
+    fun onMmsNotification(
+        pluginContext: Context,
+        phoneContext: Context,
+        intent: Intent,
+        eventId: String,
+        source: String,
+    ) {
+    }
 
     /**
      * Records a blacklist hit. xinyi persists it for the outbound forward
@@ -209,6 +227,10 @@ class MmsEntryPointHook(
         param: MethodHookParam,
     ) {
         val action = intent.action
+        if (action == Telephony.Sms.Intents.WAP_PUSH_RECEIVED_ACTION) {
+            handleMmsNotification(context, intent, source)
+            return
+        }
         if (!SmsIntentHookSupport.isSmsAction(action)) return
         val eventId = SmsIntentHookSupport.ensureEventId(intent)
         val runtime = runtimeSession.initialize(context)
@@ -313,6 +335,68 @@ class MmsEntryPointHook(
         )
         host.runParseWorker(pluginContext, context, intent, eventId)
         param.result = SmsIntentHookSupport.defaultResultForType((param.method as? Method)?.returnType)
+    }
+
+    /**
+     * MMS notification branch. Mirrors the SMS flow's context resolution,
+     * per-intent duplicate suppression and relay-conflict suppression, but
+     * never evaluates the blacklist, never runs the parse worker and never
+     * sets a method result: downloading the notification is the messaging
+     * app's job and must keep running untouched.
+     */
+    private fun handleMmsNotification(
+        context: Context,
+        intent: Intent,
+        source: String,
+    ) {
+        val eventId = SmsIntentHookSupport.ensureEventId(intent)
+        val runtime = runtimeSession.initialize(context)
+        val pluginContext = runtime?.pluginContext
+        if (pluginContext == null) {
+            XLog.w(
+                message = "MmsMessagesHook mms notify skipped: source=%s event_id=%s reason=context_unavailable",
+                source,
+                eventId,
+            )
+            emitDispatch(
+                result = "skip",
+                reason = "mms_context_unavailable",
+                eventId = eventId,
+                source = source,
+            )
+            return
+        }
+        if (SmsIntentHookSupport.markDispatchHandled(intent, intent.action)) {
+            XLog.w(
+                message = "MmsMessagesHook mms notify duplicate skip: source=%s event_id=%s",
+                source,
+                eventId,
+            )
+            emitDispatch(
+                result = "skip",
+                reason = "mms_duplicate",
+                eventId = eventId,
+                source = source,
+            )
+            return
+        }
+        if (host.shouldSuppressByRelay(context, "MmsMessagesHook#$source")) {
+            XLog.w(
+                message = "MmsMessagesHook mms notify suppressed: source=%s reason=%s event_id=%s",
+                source,
+                SUPPRESSION_REASON,
+                eventId,
+            )
+            emitDispatch(
+                result = "skip",
+                reason = "mms_suppressed_by_relay",
+                eventId = eventId,
+                source = source,
+            )
+            return
+        }
+        host.onPluginContextReady(pluginContext, context, source)
+        host.onMmsNotification(pluginContext, context, intent, eventId, source)
     }
 
     private fun emitDispatch(result: String, reason: String, eventId: String, source: String) {
