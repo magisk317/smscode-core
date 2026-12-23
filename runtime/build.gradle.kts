@@ -8,10 +8,12 @@ android {
 }
 
 dependencies {
-    implementation(project(":magisk-xposed-kit:contract"))
-    implementation(project(":magisk-xposed-kit:logging"))
-    implementation(project(":magisk-xposed-kit:runtime"))
-    implementation(project(":magisk-xposed-kit:diagnostics"))
+    // xposed-kit deps are literal coordinates (artifact-first Wave 1): hosts own
+    // the version catalog and carry the kit package registry (anonymous read).
+    implementation("io.github.magisk317.kit:xposed-contract:1.0.0")
+    implementation("io.github.magisk317.kit:xposed-logging:1.0.0")
+    implementation("io.github.magisk317.kit:xposed-runtime:1.0.0")
+    implementation("io.github.magisk317.kit:xposed-diagnostics:1.0.0")
     val domainProjectPath = if (project.path.startsWith(":smscode-core:")) {
         ":smscode-core:domain"
     } else {

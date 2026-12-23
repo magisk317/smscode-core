@@ -4,7 +4,9 @@ plugins {
 }
 
 dependencies {
-    api(project(":magisk-xposed-kit:contract"))
+    // xposed-kit deps are literal coordinates (artifact-first Wave 1): hosts own
+    // the version catalog and carry the kit package registry (anonymous read).
+    api("io.github.magisk317.kit:xposed-contract:1.0.0")
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
