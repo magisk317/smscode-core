@@ -85,6 +85,12 @@ gradle:publish:dev:
   extends: .magisk_kit_gradle_base
   stage: publish
   needs: ["gradle:check"]
+  # Kotlin/Native has no linux-aarch64 host: on the arm64 pool runner KGP
+  # disables the whole KMP publication of the rule module (iOS klib
+  # targets), so the family silently publishes without it. The amd64 runner
+  # is a supported K/N host and publishes the complete family.
+  tags:
+    - magisk-amd64-linux
   variables:
     # Bump the base when cutting the next release tag; dev versions sort
     # below the release they precede (semver pre-release ordering).
@@ -103,6 +109,11 @@ gradle:publish:release:
   extends: .magisk_kit_gradle_base
   stage: publish
   needs: ["gradle:check"]
+  # Same Kotlin/Native host constraint as gradle:publish:dev: the rule
+  # iOS klib publications only exist on a supported host, so releases must
+  # not land on the arm64 pool runner either.
+  tags:
+    - magisk-amd64-linux
   variables:
     # Release artifacts must carry stable AAR metadata: AGP records the build
     # SDK into every AAR, and a DEV-built artifact forces every consumer to
