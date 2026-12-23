@@ -39,7 +39,15 @@ kotlin {
         jvmMain.dependencies {
             // The blacklist surface still borrows BlacklistMatchResult from the
             // verification contract; that coupling stays on the JVM side.
-            api(project(":smscode-core:verification"))
+            // Dual shape: standalone, verification lives at :verification;
+            // host include nests the whole kit under :smscode-core (mirrors
+            // the path switches the other modules already do).
+            api(
+                project(
+                    if (rootProject.name == "magisk-smscode-core") ":verification"
+                    else ":smscode-core:verification",
+                ),
+            )
         }
     }
 }
@@ -53,4 +61,10 @@ dependencies {
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     useJUnitPlatform()
+}
+
+// Standalone publication (see the root build): a host include must not get
+// kit publications injected into its own project graph.
+if (rootProject.name == "magisk-smscode-core") {
+    apply(plugin = "magisk.maven.publish")
 }

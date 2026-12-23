@@ -1,23 +1,29 @@
-# GitLab owns this repository: source, dependency automation and CI all run
-# here. GitHub keeps only a redundancy copy of the default branch and the tags,
-# produced by the shared mirror anchor in magisk-ci-toolkit. See that
-# repository's docs/hosting-cutover.md before changing anything about the
-# mirror.
+# GitLab owns this repository: source, dependency automation, builds and
+# publishing all run here. GitHub keeps only a redundancy copy of the default
+# branch and the tags, produced by the shared mirror anchor in
+# magisk-ci-toolkit. See that repository's docs/hosting-cutover.md before
+# changing anything about the mirror.
+#
+# Artifact-first Wave 3: the smscode kit builds and publishes its artifacts
+# here (io.github.magisk317.kit:smscode-* in this project's package
+# registry); consumers depend on the artifacts instead of including these
+# sources as a gitlink.
 workflow:
   rules:
-    # Every pipeline other than a ref push would contain no jobs at all: the
-    # only job in this file is the mirror. Merge-request automerge does not gate
-    # on pipeline status (magisk-ci-toolkit ci/auto_merge_upstream_mr.sh), so
-    # suppressing MR pipelines here is not a merge blocker.
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
     - if: '$CI_PIPELINE_SOURCE == "push"'
     - when: never
 
 include:
-  # One exact toolkit SHA, the same for every include below. A moving tag would
-  # change what this repository runs without producing a commit here, so a pipeline
-  # could differ from its own history with no diff to explain it -- the toolkit
-  # deleted its v1 tag on 2026-10-21 for that reason. Re-pointing this SHA is the
-  # deliberate, reviewable way to take a toolkit change.
+  # One exact toolkit SHA, the same for every include below. A moving tag
+  # would change what this repository runs without producing a commit here.
+  - project: magisk3171/shared/magisk-ci-toolkit
+    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
+    file: /.gitlab/ci/android.yml
+  - project: magisk3171/shared/magisk-ci-toolkit
+    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
+    file: /.gitlab/ci/renovate.yml
   - project: magisk3171/shared/magisk-ci-toolkit
     ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
     file: /.gitlab/ci/utility.yml
@@ -27,9 +33,106 @@ include:
 
 variables:
   MAGISK_CI_TOOLKIT_REF: "f7b5d384a874ba6dbb211c2c2f3977bf695796f1"
+  MAGISK_RENOVATE_REPOSITORY: "magisk3171/shared/magisk-smscode-core"
+  GIT_DEPTH: "0"
+  # Android SDK staging for the shared android jobs: the DEV codename is
+  # resolved to the concrete preview platform package by the template, and
+  # build-tools track this repository's own catalog.
+  MAGISK_ANDROID_SDKMANAGER_CHANNEL: "3"
+  MAGISK_ANDROID_COMPILE_SDK: "DEV"
+  MAGISK_ANDROID_COMPILE_SDK_PACKAGE: "platforms;android-38.0-beta2"
+  MAGISK_ANDROID_SDK_PACKAGES: "platform-tools build-tools;38.0.0-rc2"
 
 stages:
+  - gradle-build
+  - catalog-bump
+  - publish
   - sync
+
+.magisk_kit_gradle_base:
+  extends: .magisk_android_base
+  # Shared ci-android pool (amd64 + arm64): the same JDK image the pool
+  # runners' SDK mounts are provisioned against (toolkit docker/ci/Dockerfile).
+  image: "registry.gitlab.com/magisk3171/shared/magisk-ci-toolkit/android-jdk:27_35"
+  tags:
+    - ci-android
+
+gradle:check:
+  extends: .magisk_kit_gradle_base
+  stage: gradle-build
+  needs: []
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: "$CI_COMMIT_BRANCH == 'main'"
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  script:
+    # Unit tests (AGP test lifecycle + KMP jvmTest), the module-boundary
+    # rules this root always policed, the detekt gate the consumers used to
+    # run over these sources while the kit was a gitlink, and the AAR
+    # metadata contract every consumer's release leg checks -- cheapest place
+    # to catch a metadata regression is the producing build. `rule` is the
+    # KMP module where the bare detekt task analyses no source set, so its
+    # per-source-set tasks are listed explicitly (the other modules' AGP and
+    # JVM shapes are covered by the bare name match). --continue gives one
+    # complete failure picture per pipeline instead of peeling one failure
+    # per rerun.
+    - ./gradlew --no-daemon --console=plain --continue test jvmTest verifyModuleBoundaries detekt
+        :rule:detektCommonMainSourceSet :rule:detektCommonTestSourceSet
+        :rule:detektJvmMainSourceSet :rule:detektJvmTestSourceSet
+        checkReleaseAarMetadata
+
+gradle:publish:dev:
+  extends: .magisk_kit_gradle_base
+  stage: publish
+  needs: ["gradle:check"]
+  variables:
+    # Bump the base when cutting the next release tag; dev versions sort
+    # below the release they precede (semver pre-release ordering).
+    MAGISK_PUBLISH_VERSION: "1.0.0-dev.${CI_PIPELINE_ID}"
+  rules:
+    - if: "$CI_COMMIT_BRANCH == 'main'"
+  script:
+    # The job-level SDK selection must reach Gradle explicitly: the toolkit
+    # anchor only routes the SDK channel through MAGISK_ANDROID_COMPILE_SDK,
+    # it never exports the Gradle property, so a bare ./gradlew publish would
+    # silently fall back to the catalog compileSdk (DEV) and look for
+    # platforms;android-DEV inside the channel the job asked for.
+    - ./gradlew --no-daemon --console=plain -PcompileSdk="$MAGISK_ANDROID_COMPILE_SDK" publish
+
+gradle:publish:release:
+  extends: .magisk_kit_gradle_base
+  stage: publish
+  needs: ["gradle:check"]
+  variables:
+    # Release artifacts must carry stable AAR metadata: AGP records the build
+    # SDK into every AAR, and a DEV-built artifact forces every consumer to
+    # compile against the preview too (checkAarMetadata) -- which poisons
+    # consumers that ship on a stable platform (the Play release leg). Tests
+    # and the dev line keep tracking the preview; only the published release
+    # line is pinned to the stable platform its consumers ship on.
+    MAGISK_ANDROID_COMPILE_SDK: "37.2"
+    MAGISK_ANDROID_COMPILE_SDK_PACKAGE: "platforms;android-37.2"
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  script:
+    - export MAGISK_PUBLISH_VERSION="${CI_COMMIT_TAG#v}"
+    - ./gradlew --no-daemon --console=plain -PcompileSdk="$MAGISK_ANDROID_COMPILE_SDK" publish
+
+# Renovate is idempotent, so a rerun refreshes the same branches instead of
+# opening duplicates; the serial loop aborts on the first transient error.
+renovate:gitlab:
+  extends: .magisk_renovate_gitlab
+  interruptible: false
+  retry:
+    max: 2
+  stage: catalog-bump
+  tags:
+    - magisk-arm64-linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$DEPENDENCY_OWNER == "gitlab" && $CI_PIPELINE_SOURCE == "web"'
+    - if: '$DEPENDENCY_OWNER == "gitlab" && $CI_PIPELINE_SOURCE == "api"'
+    - when: never
 
 sync:github:
   extends: .magisk_github_sync

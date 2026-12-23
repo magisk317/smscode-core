@@ -56,3 +56,9 @@ dependencies {
     testImplementation(libs.mockk)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+// Standalone publication (see the root build): a host include must not get
+// kit publications injected into its own project graph.
+if (rootProject.name == "magisk-smscode-core") {
+    apply(plugin = "magisk.maven.publish")
+}
