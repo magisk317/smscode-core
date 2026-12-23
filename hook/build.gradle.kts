@@ -7,7 +7,7 @@ android {
 }
 
 dependencies {
-    api("io.github.magisk317.kit:xposed-contract:1.0.0")
+    api("io.github.magisk317.kit:xposed-contract:1.0.1")
     val runtimeContractProjectPath = if (project.path.startsWith(":smscode-core:")) {
         ":smscode-core:contract"
     } else {
@@ -46,9 +46,9 @@ dependencies {
     implementation(project(verificationProjectPath))
     // xposed-kit deps are literal coordinates (artifact-first Wave 1): hosts own
     // the version catalog and carry the kit package registry (anonymous read).
-    api("io.github.magisk317.kit:xposed-kit:1.0.0")
-    api("io.github.magisk317.kit:xposed-runtime:1.0.0")
-    api("io.github.magisk317.kit:xposed-capability:1.0.0")
+    api("io.github.magisk317.kit:xposed-kit:1.0.1")
+    api("io.github.magisk317.kit:xposed-runtime:1.0.1")
+    api("io.github.magisk317.kit:xposed-capability:1.0.1")
     compileOnly(libs.libxposed.api)
     compileOnly(libs.androidx.annotation)
     testImplementation(libs.libxposed.api)
