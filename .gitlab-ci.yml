@@ -19,20 +19,20 @@ include:
   # One exact toolkit SHA, the same for every include below. A moving tag
   # would change what this repository runs without producing a commit here.
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
+    ref: 697570d5f029aa543beba67f032a740b41a0ed6c
     file: /.gitlab/ci/android.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
+    ref: 697570d5f029aa543beba67f032a740b41a0ed6c
     file: /.gitlab/ci/renovate.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
+    ref: 697570d5f029aa543beba67f032a740b41a0ed6c
     file: /.gitlab/ci/utility.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
+    ref: 697570d5f029aa543beba67f032a740b41a0ed6c
     file: /.gitlab/ci/github-sync.yml
 
 variables:
-  MAGISK_CI_TOOLKIT_REF: "f7b5d384a874ba6dbb211c2c2f3977bf695796f1"
+  MAGISK_CI_TOOLKIT_REF: "697570d5f029aa543beba67f032a740b41a0ed6c"
   MAGISK_RENOVATE_REPOSITORY: "magisk3171/shared/magisk-smscode-core"
   GIT_DEPTH: "0"
   # Android SDK staging for the shared android jobs: the DEV codename is
